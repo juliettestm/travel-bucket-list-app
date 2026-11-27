@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+{% set visited_destinations = destinations|selectattr('visited')|list %}
+
+<section class="map-section">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">L’ATLAS DE LA COMMUNAUTÉ</p>
+            <h3>Nos rêves sur la carte</h3>
+        </div>
+    </div>
+
+    <div class="map-panel">
+        <div class="map-tools">
+            <label for="destination-filter">Afficher</label>
+            <select id="destination-filter">
+                <option value="all">Toutes les destinations</option>
+                <option value="visited">Déjà visitées</option>
+                <option value="planned">À visiter</option>
+            </select>
+            <label for="username-filter">Partagées par</label>
+            <select id="username-filter">
+                <option value="all">Toute la communauté</option>
+                {% for username_key, username_label in usernames %}
+                <option value="{{ username_key }}">{{ username_label }}</option>
+                {% endfor %}
+            </select>
+            <div class="map-legend" aria-label="Légende des marqueurs">
+                <span><i class="legend-marker visited-marker"></i> Visité</span>
+                <span><i class="legend-marker planned-marker"></i> À visiter</span>
+            </div>
+        </div>
+
+        <div id="map"></div>
+    </div>
+</section>
+
+<section class="destinations-section">
+    <div class="section-heading destinations-heading">
+        <div>
+            <p class="eyebrow">LE MUR DES INSPIRATIONS</p>
+            <h3>Des idées qui donnent envie de partir</h3>
+        </div>
+        <a class="text-link" href="/add">Partager la mienne <span aria-hidden="true">→</span></a>
+    </div>
+
+    {% if destinations %}
+    <div class="card-container">
+        {% for destination in destinations %}
+        <article
+        class="card destination-card"
+        data-visited="{{ 'true' if destination.visited else 'false' }}"
+        data-username="{{ destination.username|trim|lower }}"
+        style="--destination-color: {{ destination.color }};">
+
+            <div class="destination-card-head">
+                <span class="username-avatar" aria-hidden="true">{{ destination.username[:1]|upper }}</span>
+                <div class="destination-author">
+                    <span>Partagé par</span>
+                    <strong>{{ destination.username }}</strong>
+                </div>
+                {% if destination.visited %}
+                <span class="destination-state visited">Visité</span>
+                {% else %}
+                <span class="destination-state planned">À visiter</span>
+                {% endif %}
+            </div>
+
+            {% if destination.photos %}
+            <img
+            class="destination-cover"
+            src="{{ url_for('static', filename='uploads/' ~ destination.photos[0].filename) }}"
+            alt="Souvenir de {{ destination.city }}">
+            {% else %}
+            <div class="destination-cover destination-cover-placeholder" aria-hidden="true">
+                <span>✈</span>
+                <span>Prochain souvenir à créer</span>
+            </div>
+            {% endif %}
+
+            <div class="destination-content">
+                <p class="destination-location">{{ destination.country }}</p>
+                <h3>{{ destination.city }}</h3>
+                <p class="destination-description">
+                    {{ destination.description or "Une belle aventure à imaginer…" }}
+                </p>
+
+                <div class="card-actions">
+                    {% if not destination.visited %}
+                    <a class="btn" href="/visited/{{ destination.id }}">J’y suis allé·e</a>
+                    
+                    {% endif %}
+                    <a class="btn btn-secondary" href="{{ url_for('edit_destination', destination_id=destination.id) }}">Modifier</a>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <span class="empty-state-icon" aria-hidden="true">✈</span>
+        <h3>Le carnet est encore tout neuf.</h3>
+        <p>Soyez la première personne à partager une destination qui vous fait rêver.</p>
+        <a class="btn" href="/add">Ajouter le premier rêve</a>
+    </div>
+    {% endif %}
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+const worldBounds = L.latLngBounds([[-85, -180], [85, 180]]);
+var map = L.map('map', {
+    minZoom: 2,
+    maxZoom: 18,
+    maxBounds: worldBounds,
+    maxBoundsViscosity: 1
+}).setView([20, 0], 2);
+
+L.tileLayer(
+'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+{
+    noWrap: true,
+    bounds: worldBounds,
+    maxZoom: 18
+}
+).addTo(map);
+
+const destinationMarkers = [];
+const statusFilter = document.getElementById("destination-filter");
+const usernameFilter = document.getElementById("username-filter");
+
+{% for destination in destinations %}
+
+{% if destination.latitude is not none and destination.longitude is not none %}
+{
+    const popup = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = {{ (destination.city ~ ", " ~ destination.country)|tojson }};
+    popup.append(title, document.createElement("br"));
+
+    const username = document.createElement("span");
+    username.textContent = {{ ("👤 " ~ destination.username)|tojson }};
+    popup.append(username, document.createElement("br"));
+
+    const status = document.createElement("span");
+    status.textContent = {{ ("✅ Visité" if destination.visited else "📍 À visiter")|tojson }};
+    popup.append(status);
+
+    {% for photo in destination.photos %}
+    const image = document.createElement("img");
+    image.src = {{ url_for('static', filename='uploads/' ~ photo.filename)|tojson }};
+    image.alt = {{ ("Photo de " ~ destination.city)|tojson }};
+    image.className = "map-popup-photo";
+    image.loading = "lazy";
+    popup.append(document.createElement("br"), image);
+    {% endfor %}
+
+    const editLink = document.createElement("a");
+    editLink.href = {{ url_for('edit_destination', destination_id=destination.id)|tojson }};
+    editLink.textContent = "Modifier";
+    editLink.className = "popup-edit-link";
+    popup.append(document.createElement("br"), editLink);
+
+    const marker = L.circleMarker(
+        [{{ destination.latitude }}, {{ destination.longitude }}],
+        {
+            radius: 8,
+            color: {{ ("#b8860b" if destination.visited else "#343a40")|tojson }},
+            fillColor: {{ destination.color|tojson }},
+            fillOpacity: 0.9,
+            weight: 2
+        }
+    )
+    .addTo(map)
+    .bindPopup(popup, { maxWidth: 250, maxHeight: 400 });
+
+    marker.destinationVisited = {{ destination.visited|tojson }};
+    marker.destinationUsername = {{ destination.username.strip().lower()|tojson }};
+    destinationMarkers.push(marker);
+}
+{% endif %}
+
+{% endfor %}
+
+function applyDestinationFilters() {
+    const status = statusFilter.value;
+    const username = usernameFilter.value;
+
+    document.querySelectorAll(".destination-card").forEach((card) => {
+        const matchesStatus = status === "all"
+            || (status === "visited" && card.dataset.visited === "true")
+            || (status === "planned" && card.dataset.visited === "false");
+        const matchesUsername = username === "all"
+            || card.dataset.username === username;
+        card.hidden = !matchesStatus || !matchesUsername;
+    });
+
+    destinationMarkers.forEach((marker) => {
+        const matchesStatus = status === "all"
+            || (status === "visited" && marker.destinationVisited)
+            || (status === "planned" && !marker.destinationVisited);
+        const matchesUsername = username === "all"
+            || marker.destinationUsername === username;
+        const showMarker = matchesStatus && matchesUsername;
+
+        if (showMarker) {
+            marker.addTo(map);
+        } else {
+            map.removeLayer(marker);
+        }
+    });
+}
+
+statusFilter.addEventListener("change", applyDestinationFilters);
+usernameFilter.addEventListener("change", applyDestinationFilters);
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,404 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% set selected_color = destination.color if destination else '#14b8a6' %}
+{% set preset_colors = ['#14b8a6', '#f97316', '#8b5cf6', '#3b82f6', '#ec4899', '#22c55e'] %}
+{% set custom_selected = selected_color not in preset_colors %}
+
+<section class="form-intro">
+    <p class="eyebrow">{{ "FAIRE GRANDIR SON CARNET" if destination else "UNE NOUVELLE ENVIE D’AILLEURS" }}</p>
+    <h1>{{ "Modifier votre destination" if destination else "Partagez votre prochain rêve de voyage" }}</h1>
+    <p>
+        {{ "Mettez à jour les détails de cette aventure." if destination else "Racontez à la communauté où vous aimeriez partir, ou partagez un voyage qui vous a marqué." }}
+    </p>
+</section>
+
+<form
+class="destination-form"
+method="POST"
+enctype="multipart/form-data"
+action="{{ url_for('edit_destination', destination_id=destination.id) if destination else url_for('add_destination') }}">
+
+{% if error %}
+<p class="form-error" role="alert">{{ error }}</p>
+{% endif %}
+
+<label for="username">Votre pseudo</label>
+<input
+type="text"
+id="username"
+name="username"
+placeholder="Ex. Camille"
+list="username-suggestions"
+value="{{ destination.username if destination else '' }}"
+required>
+<datalist id="username-suggestions">
+    {% for username_key, username_label in usernames %}
+    <option value="{{ username_label }}">
+    {% endfor %}
+</datalist>
+<small class="field-help">Votre pseudo et votre couleur vous représentent sur la carte.</small>
+
+<fieldset class="color-palette">
+<legend>Couleur sur la carte</legend>
+<div class="color-options">
+    <label class="color-choice">
+        <input type="radio" name="color" value="#14b8a6" {% if selected_color == '#14b8a6' %}checked{% endif %} required>
+        <span class="color-swatch" style="--swatch-color: #14b8a6"></span>
+        Turquoise
+    </label>
+    <label class="color-choice">
+        <input type="radio" name="color" value="#f97316" {% if selected_color == '#f97316' %}checked{% endif %}>
+        <span class="color-swatch" style="--swatch-color: #f97316"></span>
+        Corail
+    </label>
+    <label class="color-choice">
+        <input type="radio" name="color" value="#8b5cf6" {% if selected_color == '#8b5cf6' %}checked{% endif %}>
+        <span class="color-swatch" style="--swatch-color: #8b5cf6"></span>
+        Violet
+    </label>
+    <label class="color-choice">
+        <input type="radio" name="color" value="#3b82f6" {% if selected_color == '#3b82f6' %}checked{% endif %}>
+        <span class="color-swatch" style="--swatch-color: #3b82f6"></span>
+        Bleu
+    </label>
+    <label class="color-choice">
+        <input type="radio" name="color" value="#ec4899" {% if selected_color == '#ec4899' %}checked{% endif %}>
+        <span class="color-swatch" style="--swatch-color: #ec4899"></span>
+        Rose
+    </label>
+    <label class="color-choice">
+        <input type="radio" name="color" value="#22c55e" {% if selected_color == '#22c55e' %}checked{% endif %}>
+        <span class="color-swatch" style="--swatch-color: #22c55e"></span>
+        Vert
+    </label>
+    <div class="custom-color-choice">
+        <label class="color-choice" for="custom-color-option">
+            <input
+            type="radio"
+            name="color"
+            id="custom-color-option"
+            value="{{ selected_color if custom_selected else 'custom' }}"
+            {% if custom_selected %}checked{% endif %}>
+            Couleur personnalisée
+        </label>
+        <input
+        type="color"
+        id="custom-color-picker"
+        value="{{ selected_color if custom_selected else '#14b8a6' }}"
+        aria-label="Choisir une couleur personnalisée">
+    </div>
+</div>
+</fieldset>
+<p id="color-status" role="status" aria-live="polite">
+    Une couleur ne peut être utilisée que par un seul pseudo.
+</p>
+
+<label for="city">Quelle ville vous fait rêver ?</label>
+<input
+type="text"
+id="city"
+name="city"
+placeholder="Ex. Kyoto"
+value="{{ destination.city if destination else '' }}"
+required>
+
+<label for="country">Dans quel pays ?</label>
+<input
+type="text"
+name="country"
+id="country"
+placeholder="Pays"
+value="{{ destination.country if destination else '' }}"
+required>
+
+<p id="search-status" role="status" aria-live="polite">
+    La carte cherchera votre destination dès que vous aurez saisi la ville et le pays.
+</p>
+
+<label for="description">Qu’aimeriez-vous y faire ?</label>
+<textarea
+name="description"
+rows="4"
+placeholder="Un plat à goûter, un paysage à découvrir, un souvenir à revivre…">{{ destination.description if destination else '' }}</textarea>
+
+<label for="photos">Photos (5 maximum, 5 Mo chacune)</label>
+{% if destination and destination.photos %}
+<div class="existing-photos">
+    {% for photo in destination.photos %}
+    <img
+    src="{{ url_for('static', filename='uploads/' ~ photo.filename) }}"
+    alt="Photo de {{ destination.city }}"
+    class="existing-photo">
+    {% endfor %}
+</div>
+{% endif %}
+<input
+type="file"
+id="photos"
+name="photos"
+accept="image/jpeg,image/png,image/gif,image/webp"
+multiple>
+<small class="field-help">Une photo rend votre idée encore plus inspirante.</small>
+
+<label class="visited-choice">
+    <input
+    type="checkbox"
+    name="visited"
+    value="true"
+    {% if destination and destination.visited %}checked{% endif %}>
+    <span>
+        <strong>J’ai déjà visité cette destination</strong>
+        <small>Laissez cette case décochée si c’est encore un rêve à réaliser.</small>
+    </span>
+</label>
+
+<input
+type="hidden"
+id="latitude"
+name="latitude"
+value="{{ destination.latitude if destination else '' }}">
+
+<input
+type="hidden"
+id="longitude"
+name="longitude"
+value="{{ destination.longitude if destination else '' }}">
+
+<div id="map"></div>
+
+<button type="submit">
+    {{ "Enregistrer les modifications" if destination else "Ajouter" }}
+</button>
+
+</form>
+
+{% if destination %}
+<form
+class="delete-destination-form"
+method="POST"
+action="{{ url_for('delete_destination', destination_id=destination.id) }}"
+onsubmit="return confirm('Supprimer définitivement ce rêve de voyage ? Cette action est irréversible.');">
+    <button type="submit">Supprimer ce rêve</button>
+</form>
+{% endif %}
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+const worldBounds = L.latLngBounds([[-85, -180], [85, 180]]);
+var map = L.map('map', {
+    minZoom: 2,
+    maxZoom: 18,
+    maxBounds: worldBounds,
+    maxBoundsViscosity: 1
+}).setView([20, 0], 2);
+
+L.tileLayer(
+'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+{
+    noWrap: true,
+    bounds: worldBounds,
+    maxZoom: 18
+}
+).addTo(map);
+
+let marker;
+const searchStatus = document.getElementById("search-status");
+const latitudeInput = document.getElementById("latitude");
+const longitudeInput = document.getElementById("longitude");
+const cityInput = document.getElementById("city");
+const countryInput = document.querySelector('input[name="country"]');
+let searchTimeout;
+let searchRequestId = 0;
+const usernameInput = document.getElementById("username");
+const colorStatus = document.getElementById("color-status");
+const colorOwners = {{ color_owners|tojson }};
+const usernameColors = {{ username_colors|tojson }};
+const presetColorValues = [
+    "#14b8a6",
+    "#f97316",
+    "#8b5cf6",
+    "#3b82f6",
+    "#ec4899",
+    "#22c55e"
+];
+const customColorOption = document.getElementById("custom-color-option");
+const customColorPicker = document.getElementById("custom-color-picker");
+const colorOptions = Array.from(
+    document.querySelectorAll('input[name="color"][type="radio"]')
+);
+
+if (latitudeInput.value && longitudeInput.value) {
+    const initialPosition = [
+        Number(latitudeInput.value),
+        Number(longitudeInput.value)
+    ];
+    map.setView(initialPosition, 10);
+    marker = L.marker(initialPosition).addTo(map);
+}
+
+cityInput.addEventListener("input", scheduleCitySearch);
+countryInput.addEventListener("input", scheduleCitySearch);
+usernameInput.addEventListener("input", updateColorAvailability);
+customColorPicker.addEventListener("input", () => {
+    customColorOption.value = customColorPicker.value.toLowerCase();
+    customColorOption.checked = true;
+    updateColorAvailability();
+});
+
+function updateColorAvailability() {
+    const username = usernameInput.value.trim().toLowerCase();
+    const assignedColor = usernameColors[username] || null;
+
+    if (assignedColor && !presetColorValues.includes(assignedColor)) {
+        customColorPicker.value = assignedColor;
+    }
+
+    colorOptions.forEach((option) => {
+        if (option === customColorOption) {
+            return;
+        }
+
+        const owners = colorOwners[option.value.toLowerCase()] || [];
+        const unavailable = assignedColor
+            ? option.value.toLowerCase() !== assignedColor
+            : owners.some((owner) => owner !== username);
+        option.disabled = unavailable;
+        option.closest(".color-choice").classList.toggle(
+            "color-unavailable",
+            unavailable
+        );
+        option.closest(".color-choice").title = unavailable
+            ? "Cette couleur est déjà attribuée à un autre pseudo."
+            : "";
+    });
+
+    customColorOption.value = customColorPicker.value.toLowerCase();
+    const customOwners = colorOwners[customColorOption.value] || [];
+    const customUnavailable = assignedColor
+        ? customColorOption.value !== assignedColor
+        : customOwners.some((owner) => owner !== username);
+    customColorOption.disabled = customUnavailable;
+    customColorOption.closest(".color-choice").classList.toggle(
+        "color-unavailable",
+        customUnavailable
+    );
+
+    const selectedOption = colorOptions.find((option) => option.checked);
+    if (!selectedOption || selectedOption.disabled) {
+        const ownedColor = colorOptions.find(
+            (option) => option.value.toLowerCase() === assignedColor
+        );
+        const availableOption = colorOptions.find(
+            (option) => !option.disabled
+        );
+        const replacement = ownedColor || availableOption;
+        if (replacement) {
+            replacement.checked = true;
+        }
+    }
+
+    if (assignedColor) {
+        colorStatus.textContent =
+            `Le pseudo « ${usernameInput.value.trim()} » conserve sa couleur ${assignedColor}.`;
+    } else if (customUnavailable) {
+        colorStatus.textContent =
+            "Cette couleur personnalisée appartient déjà à un autre pseudo.";
+    } else {
+        colorStatus.textContent =
+            "La couleur choisie sera réservée à ce pseudo.";
+    }
+}
+
+updateColorAvailability();
+
+function clearSearchResult() {
+    latitudeInput.value = "";
+    longitudeInput.value = "";
+
+    if (marker) {
+        map.removeLayer(marker);
+        marker = null;
+    }
+}
+
+function scheduleCitySearch() {
+    clearTimeout(searchTimeout);
+    searchRequestId += 1;
+    clearSearchResult();
+
+    const city = cityInput.value.trim();
+    const country = countryInput.value.trim();
+    if (!city || !country) {
+        searchStatus.textContent =
+            "Saisissez une ville et un pays pour afficher la carte.";
+        return;
+    }
+
+    const requestId = searchRequestId;
+    searchStatus.textContent = "Recherche automatique dans une seconde…";
+    searchTimeout = setTimeout(
+        () => searchCity(city, country, requestId),
+        1000
+    );
+}
+
+async function searchCity(city, country, requestId) {
+    if (requestId !== searchRequestId) {
+        return;
+    }
+
+    searchStatus.textContent = "Recherche de la ville…";
+    try {
+        const params = new URLSearchParams({ city, country });
+        const response = await fetch(`/api/geocode?${params}`);
+        const data = await response.json();
+
+        if (requestId !== searchRequestId) {
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error(data.error || "La recherche a échoué.");
+        }
+
+        if (data.results.length === 0) {
+            searchStatus.textContent =
+                "Aucun résultat. Vérifiez la ville et le pays.";
+            return;
+        }
+
+        const result = data.results[0];
+        const lat = Number(result.lat);
+        const lon = Number(result.lon);
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            throw new Error("Les coordonnées reçues sont invalides.");
+        }
+
+        map.setView([lat, lon], 10);
+
+        if (marker) {
+            map.removeLayer(marker);
+        }
+
+        marker = L.marker([lat, lon]).addTo(map);
+        latitudeInput.value = lat;
+        longitudeInput.value = lon;
+        searchStatus.textContent = result.display_name
+            ? `Lieu trouvé : ${result.display_name}`
+            : "Lieu trouvé sur la carte.";
+    } catch (error) {
+        if (requestId !== searchRequestId) {
+            return;
+        }
+        searchStatus.textContent = error.message
+            || "Impossible de rechercher cette ville pour le moment.";
+    }
+}
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h2>Dashboard</h2>
+
+<div class="stats">
+
+    <div class="stat-box">
+
+        <h3>{{ total }}</h3>
+
+        <p>Destinations</p>
+
+    </div>
+
+    <div class="stat-box">
+
+        <h3>{{ visited_count }}</h3>
+
+        <p>Visitées</p>
+
+    </div>
+
+</div>
+
+{% endblock %}
