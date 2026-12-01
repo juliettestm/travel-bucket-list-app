@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests avec Docker et PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Construire et démarrer l’application et PostgreSQL
+        run: docker compose up --build --detach
+
+      - name: Attendre que l’application réponde
+        run: |
+          for attempt in {1..30}; do
+            if docker compose exec --no-TTY app python -c \
+              "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/')" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Exécuter les tests
+        run: docker compose exec --no-TTY app python -m unittest discover -s tests -p test_app.py
+
+      - name: Arrêter les conteneurs et supprimer les volumes temporaires
+        if: always()
+        run: docker compose down --volumes
