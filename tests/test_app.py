@@ -270,13 +270,15 @@ class EditDestinationTests(unittest.TestCase):
             db.session.add(destination)
             db.session.commit()
             self.destination_id = destination.id
+            self.destination_ids = [destination.id]
 
     def tearDown(self):
         with main.app.app_context():
-            destination = db.session.get(Destination, self.destination_id)
-            if destination:
-                db.session.delete(destination)
-                db.session.commit()
+            for destination_id in self.destination_ids:
+                destination = db.session.get(Destination, destination_id)
+                if destination:
+                    db.session.delete(destination)
+            db.session.commit()
 
     def test_edit_updates_destination_and_visited_marker(self):
         edit_url = f"/edit/{self.destination_id}"
@@ -304,6 +306,19 @@ class EditDestinationTests(unittest.TestCase):
             destination = db.session.get(Destination, self.destination_id)
             self.assertEqual(destination.city, "Florence")
             self.assertTrue(destination.visited)
+
+            planned_destination = Destination(
+                username="Autre voyageur",
+                color="#f97316",
+                city="Madrid",
+                country="Espagne",
+                latitude=40.4168,
+                longitude=-3.7038,
+                visited=False
+            )
+            db.session.add(planned_destination)
+            db.session.commit()
+            self.destination_ids.append(planned_destination.id)
 
         index_page = self.client.get("/")
         html = index_page.get_data(as_text=True)
@@ -469,6 +484,12 @@ class ColorOwnershipTests(unittest.TestCase):
         self.assertIn('id="username-filter"', html)
         self.assertIn('value="color-owner-test"', html)
         self.assertIn('data-username="color-owner-test"', html)
+
+
+def tearDownModule():
+    with main.app.app_context():
+        db.session.remove()
+        db.engine.dispose()
 
 
 if __name__ == "__main__":
