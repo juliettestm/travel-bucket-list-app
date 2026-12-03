@@ -33,7 +33,7 @@ Compose démarre deux services :
 - `app` : l’application Flask exécutée avec Gunicorn;
 - `db` : PostgreSQL, utilisé pour enregistrer les destinations et leurs informations.
 
-L’application exige `DATABASE_URL` et utilise le pilote Psycopg pour PostgreSQL. La configuration Compose fournit cette variable automatiquement à l’application. Les identifiants par défaut de Compose sont réservés au développement local : ne les réutilisez pas sur Azure.
+L’application exige `DATABASE_URL` et `SECRET_KEY`. La configuration Compose fournit ces variables automatiquement. La valeur de `SECRET_KEY` et les identifiants par défaut de Compose sont réservés au développement local : ne les réutilisez pas sur Azure.
 
 ### Arrêter et conserver la base
 
@@ -74,28 +74,40 @@ Le résultat et les journaux de chaque exécution sont consultables dans l’ong
 
 Les données de voyage sont enregistrées dans PostgreSQL. En local, son volume persistant est `postgres_data`; il est géré par Docker et n’est pas un dossier de base de données dans le projet.
 
-Pour l’instant, les photos sont enregistrées dans le système de fichiers du conteneur de l’application. Elles ne sont pas persistantes si ce conteneur est recréé. Azure Blob Storage n’est pas encore intégré.
+En local, les photos sont enregistrées dans `static/uploads`. Pour utiliser Azure Blob Storage, définissez `AZURE_STORAGE_ACCOUNT_URL` et `AZURE_STORAGE_CONTAINER`; l’application s’authentifie alors avec `DefaultAzureCredential`. Sur Azure Container Apps, Terraform fournit l’identité managée et son rôle Blob Data Contributor. Le conteneur Blob reste privé : l’application sert les photos via sa route `/photos/<nom>`. Sans l’URL du compte Storage, le stockage local est utilisé, ce qui convient aux tests Docker mais n’est pas persistant après recréation du conteneur.
 
-## Fichiers du projet liés à Docker et PostgreSQL
+## Fichiers principaux du projet
 
 | Fichier | Rôle |
 | --- | --- |
 | `Dockerfile` | Construit l’image de l’application Python et la démarre avec Gunicorn. |
 | `docker-compose.yml` | Lance l’application et PostgreSQL, attend que la base soit prête et monte le volume persistant. |
-| `requirements.txt` | Déclare Flask, Flask-SQLAlchemy, Gunicorn et le pilote Psycopg. |
+| `requirements.txt` | Déclare Flask, Flask-SQLAlchemy, Gunicorn, Psycopg et les SDK Azure Identity/Blob Storage. |
 | `main.py` | Configure la connexion PostgreSQL via `DATABASE_URL` et initialise les tables. |
 | `.dockerignore` | Exclut notamment les environnements Python locaux et les données locales du contexte de construction. |
 | `.github/workflows/ci.yml` | Construit l’application Docker et lance les tests avec PostgreSQL sur chaque push et pull request. |
 | `models.py` | Décrit les modèles de données des destinations et de leurs photos. |
-| `routes.py` | Gère les pages, les destinations et les téléversements actuels de photos. |
+| `routes.py` | Gère les pages, les destinations et les téléversements de photos. |
+| `photo_storage.py` | Utilise le stockage local en développement et Azure Blob Storage lorsqu’il est configuré. |
 | `tests/test_app.py` | Contient les tests automatisés de l’application. |
 
-## Travail restant pour Azure
+## Déploiement Azure
 
-La configuration Docker actuelle sert aux tests locaux. Le dossier d’infrastructure `travel-bucket-list-infra` contient actuellement Terraform pour créer un groupe de ressources; il ne déploie pas encore les services ci-dessous.
+L’application est déployée sur Azure Container Apps avec une entrée HTTPS publique :
 
-1. **Base Azure** : créer Azure Database for PostgreSQL, configurer réseau et TLS, puis fournir son `DATABASE_URL` à l’application comme secret Azure.
-2. **Photos** : intégrer Azure Blob Storage dans les routes d’ajout, de modification et de suppression des photos. Les photos ne doivent plus dépendre du disque du conteneur.
-3. **Hébergement** : publier l’image dans Azure Container Registry et déployer l’application, par exemple dans Azure Container Apps avec une adresse publique.
-4. **Infrastructure et déploiement** : compléter Terraform et le workflow CI pour créer les ressources Azure, publier l’image dans Azure Container Registry et déployer l’application. Le workflow actuel vérifie les tests, mais ne déploie pas encore.
-5. **Préparation à la production** : gérer les secrets (dont la clé Flask), les migrations de schéma, les sauvegardes, la journalisation et les contrôles d’accès.
+<https://travel-bucket-list-app.graymeadow-08b515f9.francecentral.azurecontainerapps.io>
+
+L’infrastructure est gérée avec Terraform dans le dépôt `travel-bucket-list-infra`. Les services utilisés par l’application sont :
+
+- **PostgreSQL Flexible Server** : base de données privée. L’application reçoit sa connexion dans la variable `DATABASE_URL`.
+- **Azure Blob Storage** : conteneur privé `photos`. Les images sont servies par l’application via `/photos/<nom>`; elles ne sont pas rendues publiques directement dans Blob.
+- **Azure Key Vault** : coffre `kvtravel64a853243da34d00`, qui contient `database-url` et `flask-secret-key`.
+- **Identité managée** : Container Apps utilise cette identité pour lire les secrets Key Vault et accéder au stockage Blob. Elle reçoit les rôles `Key Vault Secrets User` sur le coffre et `Storage Blob Data Contributor` sur le compte de stockage.
+- **Azure Container Registry** : héberge l’image Docker; l’identité managée de l’application a le rôle `AcrPull`.
+
+Le secret `database-url` contient l’URL complète de connexion PostgreSQL, donc ses identifiants. `SECRET_KEY` et `DATABASE_URL` sont fournis au conteneur sans être inscrits dans le code de l’application. Ne pas afficher ni partager les valeurs des secrets.
+
+## Ce qu’il reste à faire
+
+- Vérifier sur l’instance Azure la création et la lecture d’une destination, puis le téléversement et l’affichage d’une photo.
+- Conserver les preuves d’exécution réussie des workflows et configurer la protection de la branche `main` dans GitHub.

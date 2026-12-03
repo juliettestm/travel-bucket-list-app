@@ -71,7 +71,7 @@
             {% if destination.photos %}
             <img
             class="destination-cover"
-            src="{{ url_for('static', filename='uploads/' ~ destination.photos[0].filename) }}"
+            src="{{ url_for('photo_file', filename=destination.photos[0].filename) }}"
             alt="Souvenir de {{ destination.city }}">
             {% else %}
             <div class="destination-cover destination-cover-placeholder" aria-hidden="true">
@@ -151,7 +151,7 @@ const usernameFilter = document.getElementById("username-filter");
 
     {% for photo in destination.photos %}
     const image = document.createElement("img");
-    image.src = {{ url_for('static', filename='uploads/' ~ photo.filename)|tojson }};
+    image.src = {{ url_for('photo_file', filename=photo.filename)|tojson }};
     image.alt = {{ ("Photo de " ~ destination.city)|tojson }};
     image.className = "map-popup-photo";
     image.loading = "lazy";

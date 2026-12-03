@@ -1,14 +1,32 @@
 import json
 import re
 import secrets
+from io import BytesIO
+from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from pathlib import Path
 
-from flask import jsonify, render_template, request, redirect
+from azure.core.exceptions import AzureError, ResourceNotFoundError
+from flask import (
+    abort,
+    current_app,
+    jsonify,
+    render_template,
+    request,
+    redirect,
+    send_file,
+    send_from_directory,
+)
 from main import app
 from models import db, Destination, DestinationPhoto
+from photo_storage import (
+    delete_photo,
+    photo_content_type,
+    read_photo,
+    save_photo,
+    uses_blob_storage,
+)
 from sqlalchemy.exc import SQLAlchemyError
 
 
@@ -147,27 +165,21 @@ def _save_destination(destination, uploads):
     db.session.add(destination)
     db.session.flush()
 
-    upload_dir = Path(app.static_folder) / "uploads"
-    saved_paths = []
+    saved_filenames = []
 
     try:
-        if uploads:
-            upload_dir.mkdir(parents=True, exist_ok=True)
-
         for photo, extension in uploads:
             filename = f"{secrets.token_hex(16)}{extension}"
-            file_path = upload_dir / filename
-            photo.save(file_path)
-            saved_paths.append(file_path)
+            save_photo(filename, photo.stream)
+            saved_filenames.append(filename)
             destination.photos.append(
                 DestinationPhoto(filename=filename)
             )
 
         db.session.commit()
-    except OSError:
+    except (OSError, AzureError):
         db.session.rollback()
-        for file_path in saved_paths:
-            file_path.unlink(missing_ok=True)
+        _cleanup_saved_photos(saved_filenames)
         return _render_destination_form(
             destination=destination,
             error="Impossible d’enregistrer les photos. Réessayez.",
@@ -175,11 +187,22 @@ def _save_destination(destination, uploads):
         )
     except SQLAlchemyError:
         db.session.rollback()
-        for file_path in saved_paths:
-            file_path.unlink(missing_ok=True)
+        _cleanup_saved_photos(saved_filenames)
         raise
 
     return redirect("/")
+
+
+def _cleanup_saved_photos(filenames):
+    for filename in filenames:
+        try:
+            delete_photo(filename)
+        except (OSError, AzureError):
+            current_app.logger.exception(
+                "Impossible de supprimer la photo %s après l’échec "
+                "de l’enregistrement.",
+                filename,
+            )
 
 
 @app.route("/")
@@ -226,6 +249,31 @@ def add_destination():
         return _save_destination(destination, uploads)
 
     return _render_destination_form()
+
+
+@app.route("/photos/<filename>")
+def photo_file(filename):
+    if not re.fullmatch(r"[a-f0-9]{32}\.(jpg|png|gif|webp)", filename):
+        abort(404)
+
+    if uses_blob_storage():
+        try:
+            photo_data = read_photo(filename)
+        except ResourceNotFoundError:
+            abort(404)
+
+        return send_file(
+            BytesIO(photo_data),
+            mimetype=photo_content_type(filename),
+            download_name=filename,
+            max_age=3600,
+        )
+
+    return send_from_directory(
+        Path(app.static_folder) / "uploads",
+        filename,
+        max_age=3600,
+    )
 
 
 @app.route("/edit/<int:destination_id>", methods=["GET", "POST"])
@@ -289,16 +337,13 @@ def edit_destination(destination_id):
 def delete_destination(destination_id):
 
     destination = Destination.query.get_or_404(destination_id)
-    photo_paths = [
-        Path(app.static_folder) / "uploads" / photo.filename
-        for photo in destination.photos
-    ]
+    photo_filenames = [photo.filename for photo in destination.photos]
 
     db.session.delete(destination)
     db.session.commit()
 
-    for photo_path in photo_paths:
-        photo_path.unlink(missing_ok=True)
+    for filename in photo_filenames:
+        delete_photo(filename)
 
     return redirect("/")
 

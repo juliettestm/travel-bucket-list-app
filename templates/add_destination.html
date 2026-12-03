@@ -127,7 +127,7 @@ placeholder="Un plat à goûter, un paysage à découvrir, un souvenir à revivr
 <div class="existing-photos">
     {% for photo in destination.photos %}
     <img
-    src="{{ url_for('static', filename='uploads/' ~ photo.filename) }}"
+    src="{{ url_for('photo_file', filename=photo.filename) }}"
     alt="Photo de {{ destination.city }}"
     class="existing-photo">
     {% endfor %}

@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import os
 import unittest
 from pathlib import Path
 from urllib.error import URLError
@@ -128,9 +129,32 @@ class PhotoUploadTests(unittest.TestCase):
             self.assertTrue(saved_path.is_file())
             self.assertEqual(saved_path.read_bytes(), self.png_data)
 
+        photo_response = self.client.get(f"/photos/{photo.filename}")
+        self.assertEqual(photo_response.status_code, 200)
+        self.assertEqual(photo_response.data, self.png_data)
+        self.assertEqual(photo_response.mimetype, "image/png")
+
         map_page = self.client.get("/")
         self.assertEqual(map_page.status_code, 200)
         self.assertIn(photo.filename, map_page.get_data(as_text=True))
+
+    def test_photo_endpoint_rejects_invalid_filename(self):
+        result = self.client.get("/photos/../../main.py")
+
+        self.assertEqual(result.status_code, 404)
+
+    @patch("routes.read_photo", return_value=png_data)
+    @patch("routes.uses_blob_storage", return_value=True)
+    def test_photo_endpoint_reads_from_blob_storage(
+        self, _uses_blob_storage, _read_photo
+    ):
+        filename = "a" * 32 + ".png"
+
+        result = self.client.get(f"/photos/{filename}")
+
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.data, self.png_data)
+        self.assertEqual(result.mimetype, "image/png")
 
     def test_non_image_upload_is_rejected(self):
         form_data = self.destination_form_data()
@@ -146,6 +170,25 @@ class PhotoUploadTests(unittest.TestCase):
 
         self.assertEqual(result.status_code, 400)
         self.assertIn("Formats acceptés", result.get_data(as_text=True))
+
+    @patch.dict(os.environ, {
+        "AZURE_STORAGE_ACCOUNT_URL": "https://example.blob.core.windows.net",
+        "AZURE_STORAGE_CONTAINER": "photos",
+    })
+    @patch("photo_storage._container_client")
+    def test_photo_upload_uses_private_blob_storage(self, container_client):
+        from photo_storage import save_photo
+
+        save_photo(
+            "a" * 32 + ".png",
+            io.BytesIO(self.png_data),
+        )
+
+        container_client.return_value.upload_blob.assert_called_once()
+        upload = container_client.return_value.upload_blob.call_args.kwargs
+        self.assertEqual(upload["name"], "a" * 32 + ".png")
+        self.assertFalse(upload["overwrite"])
+        self.assertEqual(upload["content_settings"].content_type, "image/png")
 
 
 class IndexTests(unittest.TestCase):

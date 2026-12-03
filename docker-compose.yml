@@ -4,6 +4,7 @@ services:
     ports:
       - "5000:5000"
     environment:
+      SECRET_KEY: ${SECRET_KEY:-dev-only-do-not-use-in-production}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-travel_app}:${POSTGRES_PASSWORD:-travel_dev_password}@db:5432/${POSTGRES_DB:-travel}
     depends_on:
       db:

@@ -5,7 +5,11 @@ from models import db
 
 app = Flask(__name__)
 
-app.config["SECRET_KEY"] = "travelbucketlist"
+secret_key = os.environ.get("SECRET_KEY")
+if not secret_key:
+    raise RuntimeError("SECRET_KEY doit être défini.")
+app.config["SECRET_KEY"] = secret_key
+
 database_url = os.environ.get("DATABASE_URL")
 if not database_url:
     raise RuntimeError("DATABASE_URL doit être défini pour PostgreSQL.")
