@@ -1,3 +1,9 @@
+# Configuration Docker Compose de l'application Travel Bucket List.
+# Ce fichier orchestre le déploiement de l'application Flask
+# et de la base de données PostgreSQL, gère les variables
+# d'environnement, la persistance des données et la vérification
+# de l'état des services.
+
 services:
   app:
     build: .

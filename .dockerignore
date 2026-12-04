@@ -1,3 +1,4 @@
+# Fichiers et dossiers ignorés par Git.
 .git
 .venv
 venv

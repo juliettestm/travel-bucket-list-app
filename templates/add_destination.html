@@ -1,5 +1,12 @@
 {% extends 'base.html' %}
 
+{#
+Template utilisé pour l'ajout et la modification d'une destination.
+Cette page permet à l'utilisateur de saisir les informations
+d'un voyage, de choisir une couleur d'identification, d'ajouter
+des photos et de localiser la destination sur une carte interactive.
+#}
+
 {% block content %}
 {% set selected_color = destination.color if destination else '#14b8a6' %}
 {% set preset_colors = ['#14b8a6', '#f97316', '#8b5cf6', '#3b82f6', '#ec4899', '#22c55e'] %}

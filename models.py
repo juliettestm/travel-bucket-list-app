@@ -1,6 +1,16 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 
+"""
+Modèles de données de l'application Travel Bucket List.
+
+Ce fichier définit les tables de la base de données :
+- Destination : informations sur les voyages et leurs coordonnées.
+- DestinationPhoto : photos associées aux destinations.
+
+Les modèles sont gérés par SQLAlchemy et stockés dans PostgreSQL.
+"""
+
 db = SQLAlchemy()
 
 class Destination(db.Model):

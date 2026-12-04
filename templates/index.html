@@ -1,5 +1,13 @@
 {% extends 'base.html' %}
 
+{#
+Page d'accueil de l'application.
+Cette page affiche l'ensemble des destinations partagées
+par la communauté sous forme de cartes et de marqueurs
+sur une carte interactive. Elle permet également de filtrer
+les destinations selon leur statut ou leur auteur.
+#}
+
 {% block content %}
 
 {% set visited_destinations = destinations|selectattr('visited')|list %}

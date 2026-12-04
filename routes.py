@@ -29,11 +29,27 @@ from photo_storage import (
 )
 from sqlalchemy.exc import SQLAlchemyError
 
+"""
+Gestion des routes et des fonctionnalités de l'application Travel Bucket List.
+
+Ce fichier contient l'ensemble de la logique métier de l'application :
+- affichage des destinations ;
+- ajout, modification et suppression des voyages ;
+- gestion des photos ;
+- recherche géographique des villes ;
+- affichage des images ;
+- validation des données utilisateur ;
+- attribution des couleurs aux utilisateurs ;
+- interaction avec la base de données et Azure Blob Storage.
+
+Il assure la communication entre l'interface utilisateur, le stockage des données et les
+services externes utilisés par le projet.
+"""
 
 MAX_PHOTOS = 5
 MAX_PHOTO_SIZE = 5 * 1024 * 1024
 
-
+# Vérifie et valide les photos envoyées par l'utilisateur.
 def _read_uploaded_photos():
 
     uploads = [
@@ -71,11 +87,11 @@ def _read_uploaded_photos():
 
     return validated_uploads, None
 
-
+# Normalise un pseudo afin de faciliter les comparaisons.
 def _username_key(username):
     return username.strip().lower()
 
-
+# Génère la liste des pseudos disponibles pour les formulaires.
 def _username_options(destinations):
     usernames = {}
     for destination in destinations:
@@ -84,7 +100,7 @@ def _username_options(destinations):
 
     return sorted(usernames.items(), key=lambda item: item[1].lower())
 
-
+# Associe chaque pseudo à sa couleur unique.
 def _username_colors(destinations):
     colors = {}
     for destination in sorted(destinations, key=lambda item: item.id):
@@ -93,7 +109,7 @@ def _username_colors(destinations):
 
     return colors
 
-
+# Affiche le formulaire d'ajout ou de modification d'une destination.
 def _render_destination_form(destination=None, error=None, status=200):
     destinations = Destination.query.order_by(Destination.id).all()
     color_owners = {}
@@ -114,7 +130,7 @@ def _render_destination_form(destination=None, error=None, status=200):
     }
     return render_template("add_destination.html", **context), status
 
-
+# Vérifie qu'une couleur est correctement attribuée à un seul pseudo.
 def _validate_color_assignment(username, color, destination_id=None):
     username = username.strip()
     color = color.strip().lower()
@@ -145,7 +161,7 @@ def _validate_color_assignment(username, color, destination_id=None):
 
     return None
 
-
+# Récupère et valide les coordonnées géographiques du formulaire.
 def _read_coordinates():
 
     try:
@@ -159,7 +175,7 @@ def _read_coordinates():
 
     return latitude, longitude, None
 
-
+# Enregistre une destination et ses éventuelles photos.
 def _save_destination(destination, uploads):
 
     db.session.add(destination)
@@ -192,7 +208,7 @@ def _save_destination(destination, uploads):
 
     return redirect("/")
 
-
+# Supprime les photos enregistrées en cas d'erreur lors de l'enregistrement.
 def _cleanup_saved_photos(filenames):
     for filename in filenames:
         try:
@@ -204,7 +220,7 @@ def _cleanup_saved_photos(filenames):
                 filename,
             )
 
-
+# Affiche la page d'accueil et la liste des destinations.
 @app.route("/")
 def home():
 
@@ -216,7 +232,7 @@ def home():
         usernames=_username_options(destinations)
     )
 
-
+# Permet d'ajouter une nouvelle destination.
 @app.route("/add", methods=["GET", "POST"])
 def add_destination():
 
@@ -250,7 +266,7 @@ def add_destination():
 
     return _render_destination_form()
 
-
+# Affiche une photo enregistrée localement ou sur Azure Blob Storage.
 @app.route("/photos/<filename>")
 def photo_file(filename):
     if not re.fullmatch(r"[a-f0-9]{32}\.(jpg|png|gif|webp)", filename):
@@ -275,7 +291,7 @@ def photo_file(filename):
         max_age=3600,
     )
 
-
+# Permet de modifier une destination existante.
 @app.route("/edit/<int:destination_id>", methods=["GET", "POST"])
 def edit_destination(destination_id):
 
@@ -332,7 +348,7 @@ def edit_destination(destination_id):
 
     return _render_destination_form(destination=destination)
 
-
+# Supprime une destination ainsi que ses photos associées.
 @app.route("/delete/<int:destination_id>", methods=["POST"])
 def delete_destination(destination_id):
 
@@ -347,7 +363,7 @@ def delete_destination(destination_id):
 
     return redirect("/")
 
-
+# Recherche les coordonnées d'une ville via l'API Nominatim.
 @app.route("/api/geocode")
 def geocode():
 
@@ -377,7 +393,7 @@ def geocode():
 
     return jsonify(results=results)
 
-
+# Marque une destination comme déjà visitée.
 @app.route("/visited/<int:id>")
 def visited(id):
 

@@ -1,25 +1,33 @@
 name: CI
 
+# Déclenchement automatique du workflow.
+# - push : à chaque envoi de code sur le dépôt.
+# - pull_request : lors de la création ou modification d'une Pull Request.
 on:
   push:
   pull_request:
 
+# Attribution des permissions minimales nécessaires au workflow.
 permissions:
   contents: read
 
 jobs:
   tests:
     name: Tests avec Docker et PostgreSQL
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # Machine virtuelle utilisée pour exécuter le workflow.
     timeout-minutes: 15
 
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
+      # Construction des images Docker puis démarrage des conteneurs
+      # de l'application Flask et de la base PostgreSQL.
       - name: Construire et démarrer l’application et PostgreSQL
         run: docker compose up --build --detach
 
+      # Vérifie que l'application est correctement démarrée avant de lancer les tests automatisés.
+      # Affiche les journaux du conteneur en cas d'échec afin de faciliter le diagnostic.
       - name: Attendre que l’application réponde
         run: |
           for attempt in {1..30}; do
@@ -32,9 +40,11 @@ jobs:
           docker compose logs app
           exit 1
 
+      # Exécution de la suite de tests unitaires Python.
       - name: Exécuter les tests
         run: docker compose exec --no-TTY app python -m unittest discover -s tests -p test_app.py
 
+      # Nettoyage systématique de l'environnement Docker.
       - name: Arrêter les conteneurs et supprimer les volumes temporaires
         if: always()
         run: docker compose down --volumes

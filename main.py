@@ -3,6 +3,16 @@ import os
 from flask import Flask
 from models import db
 
+"""
+Point d'entrée principal de l'application Travel Bucket List.
+
+Ce fichier configure l'application Flask, initialise la
+connexion à la base de données PostgreSQL, charge les
+variables d'environnement nécessaires au fonctionnement
+de l'application et enregistre les routes permettant
+de gérer les différentes fonctionnalités du site.
+"""
+
 app = Flask(__name__)
 
 secret_key = os.environ.get("SECRET_KEY")

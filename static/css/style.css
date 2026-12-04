@@ -1,3 +1,9 @@
+/*
+Cette feuille de style définit l'apparence de l'application
+Travel Bucket List : mise en page, carte interactive,
+cartes de destinations, formulaires et affichage responsive.
+*/
+
 body {
     font-family: Arial, sans-serif;
     margin: 0;

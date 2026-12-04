@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 import main
 from models import Destination, DestinationPhoto, db
 
-
+# Tests de l'API de géolocalisation et du formulaire d'ajout.
 class GeocodeTests(unittest.TestCase):
     def setUp(self):
         main.app.config["TESTING"] = True
@@ -69,7 +69,7 @@ class GeocodeTests(unittest.TestCase):
         self.assertIn('value="#f97316"', html)
         self.assertIn("J’ai déjà visité cette destination", html)
 
-
+# Tests liés à l'envoi, au stockage et à l'affichage des photos.
 class PhotoUploadTests(unittest.TestCase):
     png_data = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/"
@@ -190,7 +190,7 @@ class PhotoUploadTests(unittest.TestCase):
         self.assertFalse(upload["overwrite"])
         self.assertEqual(upload["content_settings"].content_type, "image/png")
 
-
+# Tests de la page d'accueil et de la carte interactive.
 class IndexTests(unittest.TestCase):
     def setUp(self):
         main.app.config["TESTING"] = True
@@ -234,7 +234,7 @@ class IndexTests(unittest.TestCase):
                 self.assertIn("minZoom: 2", html)
                 self.assertIn("maxZoom: 18", html)
 
-
+# Tests des règles de validation lors de la création d'une destination.
 class DestinationValidationTests(unittest.TestCase):
     def setUp(self):
         main.app.config["TESTING"] = True
@@ -296,7 +296,7 @@ class DestinationValidationTests(unittest.TestCase):
                         db.session.delete(destination)
                         db.session.commit()
 
-
+# Tests des fonctionnalités de modification et suppression.
 class EditDestinationTests(unittest.TestCase):
     def setUp(self):
         main.app.config["TESTING"] = True
@@ -425,7 +425,7 @@ class EditDestinationTests(unittest.TestCase):
         self.assertIn("scheduleCitySearch", html)
         self.assertIn("1000", html)
 
-
+# Tests des règles d'attribution des couleurs aux utilisateurs.
 class ColorOwnershipTests(unittest.TestCase):
     def setUp(self):
         main.app.config["TESTING"] = True
@@ -528,7 +528,7 @@ class ColorOwnershipTests(unittest.TestCase):
         self.assertIn('value="color-owner-test"', html)
         self.assertIn('data-username="color-owner-test"', html)
 
-
+# Nettoyage des ressources utilisées après l'exécution des tests.
 def tearDownModule():
     with main.app.app_context():
         db.session.remove()

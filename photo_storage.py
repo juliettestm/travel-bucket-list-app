@@ -6,6 +6,19 @@ from typing import BinaryIO
 from azure.identity import DefaultAzureCredential
 from azure.storage.blob import BlobServiceClient, ContentSettings
 
+"""
+Gestion du stockage des photos de l'application Travel Bucket List.
+
+Ce fichier centralise les opérations liées aux images :
+- validation des fichiers envoyés ;
+- enregistrement des photos ;
+- lecture et récupération des photos ;
+- suppression des photos ;
+- gestion du stockage local ou Azure Blob Storage.
+
+L'objectif est de fournir une interface unique pour manipuler
+les images tout en assurant leur sécurité et leur intégrité.
+"""
 
 CONTENT_TYPES = {
     ".gif": "image/gif",

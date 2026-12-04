@@ -1,3 +1,7 @@
+# Dockerfile de l'application Travel Bucket List.
+# Ce fichier permet de construire l'image Docker de l'application,
+# d'installer les dépendances Python, de configurer l'environnement
+# d'exécution et de lancer le serveur web Flask via Gunicorn.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
